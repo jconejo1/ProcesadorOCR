@@ -1,123 +1,95 @@
 # =========================================================
 # paragraph_service.py
-# Reconstrucción configurable de párrafos
+# Reconstrucción genérica de párrafos
 # =========================================================
 
-import json
-import os
 import re
-
-from app.core.config import recurso
 
 
 class ParagraphRebuilder:
-    def __init__(self, rules_file=None):
-        self.rules_file = rules_file or recurso("paragraph_patterns.json")
-        self.patterns = self._cargar_patrones()
+    """
+    Reconstruye párrafos de forma genérica, sin depender de patrones
+    específicos de evangelios ni de un archivo paragraph_patterns.json.
 
-    def reconstruir(self, texto, perfil="evangelios"):
+    Principios:
+    - Conserva los saltos de párrafo que ya llegaron desde OCRStructureService.
+    - Une líneas internas de un mismo párrafo, porque el OCR suele cortar
+      visualmente cada línea de la imagen.
+    - No inserta párrafos por palabras religiosas, nombres propios ni frases
+      de un documento particular.
+    - El separador lógico entre párrafos será siempre \n\n\n:
+      párrafo + dos líneas en blanco + párrafo.
+    """
+
+    def reconstruir(self, texto, perfil=None):
         if not texto:
             return ""
 
-        patrones = self.patterns.get(perfil, [])
+        texto = self._normalizar_saltos_y_espacios(texto)
+        texto = self._eliminar_lineas_basura_estructural(texto)
+        bloques = self._separar_bloques_logicos(texto)
+        bloques = [self._unir_lineas_de_bloque(b) for b in bloques]
+        bloques = [b.strip() for b in bloques if b and b.strip()]
 
-        texto = self._normalizar_texto_base(texto)
+        return "\n\n\n".join(bloques).strip()
 
-        if not patrones:
-            return texto.strip()
-
-        posiciones = self._buscar_posiciones_patrones(texto, patrones)
-        texto = self._insertar_saltos_en_posiciones(texto, posiciones)
-        texto = self._limpiar_saltos(texto)
-
-        return texto.strip()
-
-    def _cargar_patrones(self):
-        if not os.path.exists(self.rules_file):
-            return {}
-
-        with open(self.rules_file, "r", encoding="utf-8") as f:
-            return json.load(f)
-
-    def _normalizar_texto_base(self, texto):
-        """
-        Normaliza espacios sin destruir completamente la estructura.
-        """
-        texto = texto.replace("\r\n", "\n").replace("\r", "\n")
+    def _normalizar_saltos_y_espacios(self, texto):
+        texto = str(texto).replace("\r\n", "\n").replace("\r", "\n")
         texto = re.sub(r"[ \t]+", " ", texto)
-
-        lineas = [
-            linea.strip()
-            for linea in texto.splitlines()
-            if linea.strip()
-        ]
-
-        texto = " ".join(lineas)
-
-        texto = re.sub(r"\s+", " ", texto)
-
+        texto = re.sub(r"[ \t]*\n[ \t]*", "\n", texto)
+        texto = re.sub(r"\n{4,}", "\n\n\n", texto)
         return texto.strip()
 
-    def _buscar_posiciones_patrones(self, texto, patrones):
+    def _eliminar_lineas_basura_estructural(self, texto):
         """
-        Busca todas las posiciones donde debe iniciar un nuevo párrafo.
+        Elimina líneas que solo contienen marcas OCR de columnas/separadores.
+        No elimina caracteres dentro de líneas con texto real; eso lo debe
+        resolver ocr_structure_service.py antes de esta etapa.
         """
-        posiciones = set()
+        lineas_limpias = []
 
-        for patron in patrones:
-            patron_regex = re.escape(patron)
+        for linea in texto.split("\n"):
+            limpia = linea.strip()
+            compacta = re.sub(r"\s+", "", limpia)
 
-            for match in re.finditer(patron_regex, texto, flags=re.IGNORECASE):
-                inicio = match.start()
+            if compacta and re.fullmatch(r"[|│¦┃︱Iil1!/]+", compacta):
+                continue
 
-                if inicio == 0:
-                    continue
+            if compacta in {"o", "O", "0"}:
+                continue
 
-                if self._ya_tiene_salto_antes(texto, inicio):
-                    continue
+            lineas_limpias.append(linea)
 
-                if self._esta_dentro_de_palabra(texto, inicio):
-                    continue
+        return "\n".join(lineas_limpias).strip()
 
-                posiciones.add(inicio)
-
-        return sorted(posiciones)
-
-    def _ya_tiene_salto_antes(self, texto, posicion):
+    def _separar_bloques_logicos(self, texto):
         """
-        Verifica si antes de la posición ya existe un salto de párrafo.
+        Divide solo donde hay uno o más renglones en blanco.
+        Esto permite conservar los saltos creados por la etapa estructural.
         """
-        previo = texto[max(0, posicion - 3):posicion]
-        return "\n" in previo
+        return re.split(r"\n{2,}", texto)
 
-    def _esta_dentro_de_palabra(self, texto, posicion):
+    def _unir_lineas_de_bloque(self, bloque):
         """
-        Evita cortar dentro de una palabra.
+        Une líneas internas de un mismo bloque.
+
+        Ejemplo OCR:
+            En aquel tiempo, algunos escribas
+            y fariseos dijeron...
+
+        Resultado:
+            En aquel tiempo, algunos escribas y fariseos dijeron...
         """
-        if posicion == 0:
-            return False
-
-        anterior = texto[posicion - 1]
-
-        return anterior.isalpha()
-
-    def _insertar_saltos_en_posiciones(self, texto, posiciones):
-        """
-        Inserta saltos desde el final hacia el inicio para no alterar índices.
-        Deja dos líneas en blanco entre párrafos.
-        """
-        for posicion in reversed(posiciones):
-            texto = texto[:posicion].rstrip() + "\n\n\n" + texto[posicion:].lstrip()
-
-        return texto
-
-    def _limpiar_saltos(self, texto):
-        texto = re.sub(r"\n{4,}", "\n\n\n", texto)
-        texto = re.sub(r"[ \t]+\n", "\n", texto)
-        texto = re.sub(r"\n[ \t]+", "\n", texto)
+        lineas = [l.strip() for l in bloque.split("\n") if l.strip()]
+        texto = " ".join(lineas)
+        texto = re.sub(r"\s+", " ", texto)
         return texto.strip()
 
 
 def reconstruir_parrafos_evangelio(texto):
+    """
+    Nombre conservado por compatibilidad con evangelio_service.py.
+    La reconstrucción ya no es específica de evangelios.
+    """
     rebuilder = ParagraphRebuilder()
-    return rebuilder.reconstruir(texto, perfil="evangelios")
+    return rebuilder.reconstruir(texto)

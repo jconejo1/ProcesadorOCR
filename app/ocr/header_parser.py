@@ -2,6 +2,7 @@
 # header_parser.py
 # Parser V2 para encabezados de evangelios
 # Prioridad: detectar encabezados aun con errores OCR
+# IMPORTANTE: conserva saltos de párrafo del cuerpo.
 # =========================================================
 
 import re
@@ -34,16 +35,27 @@ class HeaderParser:
     }
 
     def parse(self, texto):
-        texto_normalizado = self._normalizar(texto)
+        """
+        Detecta el encabezado del evangelio y devuelve el cuerpo restante.
 
-        libro = self._detectar_libro(texto_normalizado)
-        abreviatura = self._abreviatura_de_libro(libro)
+        Corrección importante:
+        - La versión anterior hacía texto.replace("\n", " ") en _normalizar().
+        - Eso servía para detectar el encabezado, pero destruía los saltos de
+          párrafo que ya venían bien desde la etapa OCR estructural.
+        - Esta versión usa una copia compactada solo para detectar libro/cita,
+          pero extrae el cuerpo desde una copia que conserva los saltos \n.
+        """
+        texto_original = texto or ""
 
-        texto_normalizado = self._normalizar_referencias_biblicas(
-            texto_normalizado
+        texto_preservado = self._preparar_texto_preservando_saltos(
+            texto_original
         )
 
-        cita = self._detectar_cita(texto_normalizado)
+        texto_busqueda = self._compactar_para_busqueda(texto_preservado)
+
+        libro = self._detectar_libro(texto_busqueda)
+        abreviatura = self._abreviatura_de_libro(libro)
+        cita = self._detectar_cita(texto_busqueda)
 
         if not libro or not cita:
             return HeaderResult(
@@ -51,17 +63,26 @@ class HeaderParser:
                 libro=libro or "",
                 abreviatura=abreviatura or "",
                 cita=cita or "",
-                texto_restante=texto,
+                texto_restante=texto_original,
                 confianza=0.0,
             )
 
-        indice_cita = self._posicion_fin_cita(
-            texto_normalizado,
-            abreviatura,
-            cita
+        indice_cita = self._posicion_fin_cita_en_texto_preservado(
+            texto_preservado,
+            abreviatura
         )
 
-        texto_restante = texto_normalizado[indice_cita:].strip()
+        if indice_cita <= 0:
+            return HeaderResult(
+                encabezado="",
+                libro=libro or "",
+                abreviatura=abreviatura or "",
+                cita=cita or "",
+                texto_restante=texto_original,
+                confianza=0.0,
+            )
+
+        texto_restante = texto_preservado[indice_cita:].strip()
 
         encabezado = (
             f"Lectura del santo Evangelio según san {libro} "
@@ -77,20 +98,38 @@ class HeaderParser:
             confianza=0.90,
         )
 
-    def _normalizar(self, texto):
-        texto = texto.replace("\n", " ")
+    def _preparar_texto_preservando_saltos(self, texto):
+        """
+        Normaliza lo necesario para detectar encabezado/cita, pero conserva
+        saltos de línea y saltos de párrafo.
+        """
+        texto = str(texto or "")
+        texto = texto.replace("\r\n", "\n").replace("\r", "\n")
         texto = texto.replace("—", " ")
         texto = texto.replace("–", "-")
-        texto = re.sub(r"\s+", " ", texto)
 
-        # Elimina basura OCR antes de la palabra Lectura
+        # Limpia espacios horizontales, sin tocar los \n.
+        texto = re.sub(r"[ \t]+", " ", texto)
+        texto = re.sub(r"[ \t]*\n[ \t]*", "\n", texto)
+
+        # Elimina basura OCR antes de la palabra Lectura, sin destruir saltos.
         texto = re.sub(
             r"^.*?(?=Lectura\s+del\s+santo\s+Evangelio)",
             "",
             texto,
-            flags=re.IGNORECASE
+            flags=re.IGNORECASE | re.DOTALL
         )
 
+        texto = self._normalizar_referencias_biblicas(texto)
+        return texto.strip()
+
+    def _compactar_para_busqueda(self, texto):
+        """
+        Crea una copia de una sola línea solo para búsqueda/detección.
+        Nunca debe usarse para devolver el cuerpo al Word.
+        """
+        texto = str(texto or "")
+        texto = re.sub(r"\s+", " ", texto)
         return texto.strip()
 
     def _normalizar_referencias_biblicas(self, texto):
@@ -113,7 +152,13 @@ class HeaderParser:
 
             return f"{abrev}{referencia}"
 
-        patron = r"\b(Mt|Mc|Lc|Jn)\s*([0-9lIoO]+,\s*[0-9lIoO]+(?:\s*[-–]\s*[0-9lIoO]+)?(?:\s*\.\s*[0-9lIoO]+\s*[-–]\s*[0-9lIoO]+)?)"
+        patron = (
+            r"\b(Mt|Mc|Lc|Jn)\s*"
+            r"([0-9lIoO]+\s*,\s*"
+            r"[0-9lIoO]+"
+            r"(?:\s*[-–]\s*[0-9lIoO]+)?"
+            r"(?:\s*\.\s*[0-9lIoO]+\s*[-–]\s*[0-9lIoO]+)?)"
+        )
 
         return re.sub(patron, corregir, texto, flags=re.IGNORECASE)
 
@@ -147,14 +192,7 @@ class HeaderParser:
         Mt12,46-50 -> 12, 46-50
         Jn20,1-2. 11-18 -> 20, 1-2. 11-18
         """
-        patron = (
-            r"\b(Mt|Mc|Lc|Jn)\s*"
-            r"(\d+)\s*,\s*"
-            r"(\d+)"
-            r"(?:\s*[-–]\s*(\d+))?"
-            r"(?:\s*\.\s*(\d+)\s*[-–]\s*(\d+))?"
-        )
-
+        patron = self._patron_cita()
         m = re.search(patron, texto, re.IGNORECASE)
 
         if not m:
@@ -176,29 +214,27 @@ class HeaderParser:
 
         return cita
 
-    def _posicion_fin_cita(self, texto, abreviatura, cita):
-        if not abreviatura or not cita:
+    def _patron_cita(self):
+        return (
+            r"\b(Mt|Mc|Lc|Jn)\s*"
+            r"(\d+)\s*,\s*"
+            r"(\d+)"
+            r"(?:\s*[-–]\s*(\d+))?"
+            r"(?:\s*\.\s*(\d+)\s*[-–]\s*(\d+))?"
+        )
+
+    def _posicion_fin_cita_en_texto_preservado(self, texto, abreviatura):
+        """
+        Busca la cita dentro del texto que conserva saltos de línea y devuelve
+        la posición real de fin para cortar el cuerpo sin compactarlo.
+        """
+        if not abreviatura:
             return 0
 
-        patron = re.escape(f"{abreviatura}{cita}")
-        patron = patron.replace(r"\,", r"\s*,\s*")
-        patron = patron.replace(r"\-", r"\s*[-–]\s*")
-        patron = patron.replace(r"\.", r"\s*\.\s*")
+        patron = self._patron_cita()
 
-        m = re.search(patron, texto, re.IGNORECASE)
-
-        if m:
-            return m.end()
-
-        patron = re.escape(f"{abreviatura} {cita}")
-        patron = patron.replace(r"\ ", r"\s*")
-        patron = patron.replace(r"\,", r"\s*,\s*")
-        patron = patron.replace(r"\-", r"\s*[-–]\s*")
-        patron = patron.replace(r"\.", r"\s*\.\s*")
-
-        m = re.search(patron, texto, re.IGNORECASE)
-
-        if m:
-            return m.end()
+        for m in re.finditer(patron, texto, re.IGNORECASE):
+            if m.group(1).lower() == abreviatura.lower():
+                return m.end()
 
         return 0
