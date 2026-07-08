@@ -1,0 +1,130 @@
+{
+  "rules": [
+    {
+      "id": "OCR-201",
+      "description": "Corrige 21 corazón por el corazón",
+      "pattern": "\\b21\\s+corazón\\b",
+      "replace": "el corazón",
+      "enabled": true
+    },
+    {
+      "id": "OCR-202",
+      "description": "Corrige 3lcho por dicho",
+      "pattern": "\\b3lcho\\b",
+      "replace": "dicho",
+      "enabled": true
+    },
+    {
+      "id": "OCR-301",
+      "description": "Corrige =ncontrar por encontrar",
+      "pattern": "\\b=ncontrar\\b",
+      "replace": "encontrar",
+      "enabled": true
+    },
+    {
+      "id": "OCR-302",
+      "description": "Corrige -esoro por tesoro",
+      "pattern": "\\b-esoro\\b",
+      "replace": "tesoro",
+      "enabled": true
+    },
+    {
+      "id": "OCR-303",
+      "description": "Corrige mzquierda por izquierda",
+      "pattern": "\\bmzquierda\\b",
+      "replace": "izquierda",
+      "enabled": true
+    },
+    {
+      "id": "OCR-304",
+      "description": "Corrige <= le por se le",
+      "pattern": "<=\\s+le",
+      "replace": "se le",
+      "enabled": true
+    },
+    {
+      "id": "OCR-401",
+      "description": "Corrige gue por que",
+      "pattern": "\\bgue\\b",
+      "replace": "que",
+      "enabled": true
+    },
+    {
+      "id": "OCR-402",
+      "description": "Corrige zue por que",
+      "pattern": "\\bzue\\b",
+      "replace": "que",
+      "enabled": true
+    },
+    {
+      "id": "OCR-403",
+      "description": "Corrige zoda por toda",
+      "pattern": "\\bzoda\\b",
+      "replace": "toda",
+      "enabled": true
+    },
+    {
+      "id": "OCR-404",
+      "description": "Corrige io vieron por lo vieron",
+      "pattern": "\\bio\\s+vieron\\b",
+      "replace": "lo vieron",
+      "enabled": true
+    },
+    {
+      "id": "OCR-405",
+      "description": "Corrige ios buenos por los buenos",
+      "pattern": "\\bios\\s+buenos\\b",
+      "replace": "los buenos",
+      "enabled": true
+    },
+    {
+      "id": "OCR-406",
+      "description": "Corrige os hombres por Los hombres",
+      "pattern": "\\bos\\s+hombres\\b",
+      "replace": "Los hombres",
+      "enabled": true
+    },
+    {
+      "id": "OCR-407",
+      "description": "Corrige ombre por hombre",
+      "pattern": "\\bombre\\b",
+      "replace": "hombre",
+      "enabled": true
+    },
+    {
+      "id": "OCR-408",
+      "description": "Corrige lleno e alegría por lleno de alegría",
+      "pattern": "\\blleno\\s+e\\s+alegría\\b",
+      "replace": "lleno de alegría",
+      "enabled": true
+    },
+    {
+      "id": "OCR-409",
+      "description": "Corrige eremos ver por queremos ver",
+      "pattern": "\\beremos\\s+ver\\b",
+      "replace": "queremos ver",
+      "enabled": true
+    },
+    {
+      "id": "OCR-410",
+      "description": "Corrige Tx aquel tiempo por En aquel tiempo",
+      "pattern": "\\bTx\\s+aquel\\s+tiempo\\b",
+      "replace": "En aquel tiempo",
+      "enabled": true
+    },
+    {
+      "id": "OCR-411",
+      "description": "Corrige Él reino por El reino",
+      "pattern": "\\bÉl\\s+reino\\b",
+      "replace": "El reino",
+      "enabled": true
+    },
+    {
+      "id": "OCR-412",
+      "description": "Corrige ojos sin “er por ojos sin ver",
+      "pattern": "ojos\\s+sin\\s+“er",
+      "replace": "ojos sin ver",
+      "enabled": true
+    }
+  ]
+}

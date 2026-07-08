@@ -1,0 +1,69 @@
+{
+  "replace": [
+    {
+      "id": "OCR-001",
+      "find": "Dorque",
+      "replace": "Porque",
+      "enabled": true
+    },
+    {
+      "id": "OCR-002",
+      "find": ">rofecía",
+      "replace": "profecía",
+      "enabled": true
+    },
+    {
+      "id": "OCR-003",
+      "find": "=quí",
+      "replace": "aquí",
+      "enabled": true
+    },
+    {
+      "id": "OCR-004",
+      "find": "“onás",
+      "replace": "Jonás",
+      "enabled": true
+    },
+    {
+      "id": "OCR-005",
+      "find": "—n aquel tiempo",
+      "replace": "En aquel tiempo",
+      "enabled": true
+    },
+    {
+      "id": "OCR-006",
+      "find": "É primer día",
+      "replace": "El primer día",
+      "enabled": true
+    },
+    {
+      "id": "OCR-007",
+      "find": "E primer día",
+      "replace": "El primer día",
+      "enabled": true
+    }
+  ],
+  "character_confusions": [
+    {
+      "id": "OCR-101",
+      "find": "0",
+      "replace": "o",
+      "scope": "inside_word",
+      "enabled": true
+    },
+    {
+      "id": "OCR-102",
+      "find": "1",
+      "replace": "l",
+      "scope": "inside_word",
+      "enabled": true
+    },
+    {
+      "id": "OCR-103",
+      "find": "5",
+      "replace": "s",
+      "scope": "inside_word",
+      "enabled": true
+    }
+  ]
+}
